@@ -23,9 +23,14 @@ jobs:
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
           image="system-images;android-30;google_apis;x86_64"
           sdkmanager --install "platforms;android-35" "build-tools;35.0.0" emulator "$image" >/dev/null
-          echo no | avdmanager create avd -n viewer -k "$image" -d pixel_4
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          avdmanager create avd --force -n viewer -k "$image" -d pixel_4 -p "$ANDROID_AVD_HOME/viewer.avd" <<< no
+          test -s "$ANDROID_AVD_HOME/viewer.avd/config.ini"
+          printf 'avd.ini.encoding=UTF-8\npath=%s/viewer.avd\ntarget=android-30\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/viewer.ini"
+          emulator -list-avds
           sudo chown "$USER" /dev/kvm
-          emulator -avd viewer -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -camera-back none > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          emulator -avd viewer -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader -camera-back none > "$RUNNER_TEMP/emulator.log" 2>&1 &
           pid=$!
           trap 'kill "$pid" || true' EXIT
           for n in {1..100}; do
