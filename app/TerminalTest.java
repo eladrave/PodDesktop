@@ -16,7 +16,7 @@ public class TerminalTest {
    });
    r.run(new Rfb.Display(){
     int remaining; boolean typed;
-    public void init(int w,int h){remaining=w*h;}
+    public void init(Viewport view){int w=view.width,h=view.height;remaining=w*h;}
     public void put(int x,int y,int w,int h,byte[] p){
      // Drain the initial full frame before typing. Disconnect only after
      // the server paints a response, so pending client input is not dropped.

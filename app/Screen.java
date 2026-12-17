@@ -14,8 +14,6 @@ class Screen extends View implements Rfb.Display {
  Screen(Main m,Rfb r){
   super(m);main=m;this.r=r;setFocusableInTouchMode(true);
   keys=new Keys(this::sendKey);
-  viewport=new Viewport(r.w,r.h);
-  touch=new Touch(viewport,ViewConfiguration.get(m).getScaledTouchSlop(),this::pointer);
  }
  void sendKey(int symbol,boolean down){
   if(send.isShutdown())return;
@@ -81,7 +79,12 @@ class Screen extends View implements Rfb.Display {
    public boolean sendKeyEvent(KeyEvent e){return Screen.this.dispatchKeyEvent(e);}
   };
  }
- public void init(int w,int h){
+ // The server sends dimensions during its handshake, after Screen construction.
+ // Finish setting up drawing and touch coordinates before attaching the view.
+ public void init(Viewport negotiated){
+  viewport=negotiated;
+  touch=new Touch(viewport,ViewConfiguration.get(main).getScaledTouchSlop(),this::pointer);
+  int w=viewport.width,h=viewport.height;
   frame=Bitmap.createBitmap(w,h,Bitmap.Config.RGB_565);colors=new int[w*h];
   postDisplay();
  }
@@ -93,8 +96,8 @@ class Screen extends View implements Rfb.Display {
   synchronized(frame){frame.setPixels(colors,0,w,x,y,w,h);}
   postInvalidateOnAnimation();
  }
- final Viewport viewport;
- final Touch touch;
+ private Viewport viewport;
+ private Touch touch;
  Button fitButton;
  final Runnable longPress=this::holdPointer;
  void holdPointer(){

@@ -1,0 +1,73 @@
+name: Publish Pod Desktop Plus v0.6
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-v06.yml', 'releases/v0.6/**', 'tests/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: release-v06
+jobs:
+  first-frame:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check real Android viewer pixels after negotiation and zoom
+        run: |
+          set -eu
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          image="system-images;android-30;google_apis;x86_64"
+          sdkmanager --install "platforms;android-35" "build-tools;35.0.0" emulator "$image" >/dev/null
+          echo no | avdmanager create avd -n viewer -k "$image" -d pixel_4
+          sudo chown "$USER" /dev/kvm
+          emulator -avd viewer -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -camera-back none > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          for n in {1..100}; do
+            if ! kill -0 "$pid"; then tail -60 "$RUNNER_TEMP/emulator.log"; exit 1; fi
+            if adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then break; fi
+            sleep 2
+          done
+          bash tests/emulator.sh
+  publish:
+    needs: first-frame
+    if: github.repository == 'eladrave/PodDesktop' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Verify downloads and signed Android package
+        working-directory: releases/v0.6
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum -c SHA256SUMS
+          unzip -p PodDesktop06.zip PodDesktop06.apk | cmp - PodDesktop-0.6.apk
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$signer" verify --print-certs PodDesktop-0.6.apk | tee "$RUNNER_TEMP/signers.txt"
+          grep -Fi '4b376338d0eefe6b254c2c46639e5ac50b01af77f19a4506aad31d444182fd66' "$RUNNER_TEMP/signers.txt"
+      - name: Check zoom and pointer mapping
+        run: |
+          javac -d "$RUNNER_TEMP" app/{Viewport,Touch,ZoomTest}.java
+          java -cp "$RUNNER_TEMP" com.eladrave.poddesk.ZoomTest
+      - name: Exercise display restart with a live TigerVNC server
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends tigervnc-standalone-server xauth x11-xserver-utils x11-xkb-utils xkb-data xterm xdotool xfonts-base
+          timeout 55 bash restart-test.sh
+          timeout 45 bash terminal-test.sh
+      - name: Publish signed downloads
+        working-directory: releases/v0.6
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view v0.6 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then exit 0; fi
+          gh release create v0.6 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title 'Pod Desktop Plus v0.6' --notes-file notes.md PodDesktop-0.6.apk PodDesktop06.zip SHA256SUMS

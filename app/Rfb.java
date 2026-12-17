@@ -1,9 +1,9 @@
 package com.eladrave.poddesk;
 import java.io.*;
 class Rfb {
- interface Display {void init(int w,int h);void put(int x,int y,int w,int h,byte[] pixels);}
+ interface Display {void init(Viewport viewport);void put(int x,int y,int w,int h,byte[] pixels);}
  final DataInputStream in;final DataOutputStream out;
- int w,h;
+ private int w,h;
  Rfb(InputStream i,OutputStream o){in=new DataInputStream(new BufferedInputStream(i,65536));out=new DataOutputStream(o);}
  synchronized void request(int delta)throws IOException{
   out.writeByte(3);out.writeByte(delta);out.writeInt(0);out.writeShort(w);out.writeShort(h);out.flush();
@@ -31,7 +31,7 @@ class Rfb {
   skip(16);skip(in.readInt());
   out.write(new byte[]{0,0,0,0,16,16,0,1,0,31,0,63,0,31,11,5,0,0,0,0});
   out.write(new byte[]{2,0,0,1,0,0,0,0});request(0);
-  d.init(w,h);byte[] buf=new byte[w*h*2];
+  d.init(new Viewport(w,h));byte[] buf=new byte[w*h*2];
   while(true){
    int type=in.readUnsignedByte();
    if(type==2)continue;

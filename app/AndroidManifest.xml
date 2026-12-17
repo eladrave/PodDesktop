@@ -1,11 +1,11 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.eladrave.poddesk" android:versionCode="5" android:versionName="0.5">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.eladrave.poddesktop" android:versionCode="6" android:versionName="0.6">
 <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="28"/>
 <uses-permission android:name="android.permission.INTERNET"/>
 <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
 <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-<application android:label="Pod Desktop" android:icon="@drawable/icon" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar" android:usesCleartextTraffic="false">
-<service android:name=".DesktopService" android:exported="false" android:stopWithTask="true"/>
-<activity android:windowSoftInputMode="stateAlwaysHidden|adjustResize" android:name=".Main" android:exported="true" android:launchMode="singleTask" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|uiMode">
+<application android:label="Pod Desktop Plus" android:icon="@drawable/icon" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar" android:usesCleartextTraffic="false">
+<service android:name="com.eladrave.poddesk.DesktopService" android:exported="false" android:stopWithTask="true"/>
+<activity android:windowSoftInputMode="stateAlwaysHidden|adjustResize" android:name="com.eladrave.poddesk.Main" android:exported="true" android:launchMode="singleTask" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|uiMode">
 <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
 </activity></application></manifest>

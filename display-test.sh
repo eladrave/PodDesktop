@@ -1,5 +1,5 @@
 set -eu
-java -jar ecj.jar -17 -d checks app/{DisplayTest,Rfb}.java
+java -jar ecj.jar -17 -d checks app/{DisplayTest,Rfb,Viewport}.java
 export DISPLAY=:73 XAUTHORITY="$PWD/testauth"
 touch "$XAUTHORITY"
 chmod 600 "$XAUTHORITY"

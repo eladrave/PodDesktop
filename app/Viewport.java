@@ -6,7 +6,10 @@ final class Viewport {
  private int vw,vh;
  private float fit,scale,left,top;
  float zoom=1;
- Viewport(int width,int height){this.width=width;this.height=height;}
+ Viewport(int width,int height){
+  if(width<=0||height<=0)throw new IllegalArgumentException("Desktop dimensions unavailable");
+  this.width=width;this.height=height;
+ }
  float left(){return left;}
  float top(){return top;}
  float right(){return left+width*scale;}

@@ -2,12 +2,20 @@
 
 Run Ubuntu 24.04 LTS and XFCE locally on ARM64 Android without rooting the device. PRoot runs Ubuntu processes and an in-app viewer displays the desktop over a private Unix socket. The target device is the INAIR Pod.
 
-**v0.5 is experimental.** The v0.2 desktop ran on a Pixel 10 Pro XL with Android 17. Touch gestures, keyboard and background controls still need testing on Android and the INAIR Pod.
+## Pod Desktop Plus v0.6
+
+Fixes a blank desktop with a visible toolbar. Version 0.5 created the zoom viewport before the server supplied its dimensions. The viewer now receives a validated viewport during the RFB handshake.
+
+**This is a separate app.** The original signing key is unavailable. The new Android package com.eladrave.poddesktop uses a new certificate. It installs beside Pod Desktop v0.5 and sets up its own Ubuntu filesystem. It cannot read or migrate the old app's data. Keep the previous app installed and do not clear its storage if it contains files you need.
+
+Download PodDesktop06.zip, extract it, install PodDesktop06.apk and open **Pod Desktop Plus**. Use Wi-Fi and allow about 5 GB free for the fresh installation. The standalone APK is identical.
+
+Tests include a simulated Android first frame and 2× zoom, touch geometry, a live Linux display restart and terminal reconnection. The full ARM64 Ubuntu installation still needs physical device testing.
 
 ## Install
 
-1. Open the [v0.5 downloads](https://github.com/eladrave/PodDesktop/releases/tag/v0.5).
-2. On Android, download **PodDesktop05.zip** and extract it in Files. Tap **PodDesktop05.apk**. The standalone **PodDesktop-0.5.apk** is identical.
+1. Open the [v0.6 downloads](https://github.com/eladrave/PodDesktop/releases/tag/v0.6).
+2. On Android, download **PodDesktop06.zip** and extract it in Files. Tap **PodDesktop06.apk**. The standalone **PodDesktop-0.6.apk** is identical.
 3. Follow Android's installation prompts, then open Pod Desktop. No separate Termux installation is needed.
 
 Use Wi-Fi and allow at least 3.5 GB free (5 GB suggested). Keep the app in the foreground during installation. The first run downloads the runtime and Ubuntu, then apt installs XFCE. Later launches reuse the filesystem. Choose the default XFCE panel if prompted. App data is private. Clearing it or uninstalling deletes Linux files. There is no storage sharing or automatic backup.
@@ -24,7 +32,7 @@ Zoom applies to the Ubuntu view. The toolbar stays accessible, and the viewer ke
 
 ## On-screen typing and background sessions
 
-Save work before updating. Install PodDesktop-0.5.apk over the existing app. If necessary, extract PodDesktop05.zip in Files and tap PodDesktop05.apk. Uninstalling erases your Ubuntu data.
+Save work before updating. Only later builds signed with the Plus key can update this package.
 
 - Tap inside the terminal, then tap **Keyboard**. The desktop resizes above the Android keyboard. Use Android Back to dismiss it. Swipe across the shortcut row for more keys. Tap Ctrl once and then C for Ctrl+C.
 - Use **Session → Keep running** or Home to leave the desktop open. Return through the launcher or the running notification if enabled. The notification permission is optional.
@@ -46,7 +54,7 @@ The runtime downloads are SHA-256 checked before extraction. Ubuntu packages use
 
 ## Rebuild on Linux with Java 21, Python 3.11+, zip, unzip and curl
 
-The signing key is excluded. Retain your own key to update your rebuild. A different key requires uninstalling the previous version, which erases data.
+The signing key is excluded. For independent builds, back up your own keystore and password privately. Use a distinct application ID to preserve an existing installation.
 
 ```bash
 curl -fLSs https://dl.google.com/android/repository/build-tools_r35_linux.zip -o bt.zip
@@ -58,8 +66,11 @@ curl -fLSs https://repo.maven.apache.org/maven2/org/tukaani/xz/1.10/xz-1.10.jar 
 echo "95c63c1a55b22dd6453890a419cc1a640f790bbf7d8ae82db1e30aefefb08888  xz.jar" | sha256sum -c -
 read -rsp 'Signing password: ' PASS
 export PASS
+if [ ! -f private.p12 ]; then
+ keytool -genkeypair -storetype PKCS12 -keystore private.p12 -storepass:env PASS -alias pod -dname "CN=Personal Development" -keyalg RSA -validity 10000
+fi
 bash build.sh
-java -jar ecj.jar -17 -d checks app/{ProtocolTest,Rfb}.java
+java -jar ecj.jar -17 -d checks app/{ProtocolTest,Rfb,Viewport}.java
 java -cp checks com.eladrave.poddesk.ProtocolTest
 curl -fLSs https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/ubuntu-base-24.04.5-base-arm64.tar.gz -o base.tgz
 curl -fLSs https://github.com/CypherpunkArmory/UserLAnd-Assets-Support/releases/download/v1.4.36/arm64-v8a-assets.zip -o ul.zip
@@ -73,7 +84,7 @@ Optional live test requires Linux with Unix sockets, xauth, xsetroot and a compa
 
 ## Restart test
 
-Run `timeout 55 bash restart-test.sh` on Linux with TigerVNC, xsetroot, xauth and Python 3. The test launches multiple X servers and verifies socket isolation and clean shutdown. Run `timeout 45 bash terminal-test.sh` with JDK 17+, xterm, xfonts-base and xdotool to exercise typing and reconnect to a live terminal. The v0.5 workflow runs both before publication.
+Run `timeout 55 bash restart-test.sh` on Linux with TigerVNC, xsetroot, xauth and Python 3. The test launches multiple X servers and verifies socket isolation and clean shutdown. Run `timeout 45 bash terminal-test.sh` with JDK 17+, xterm, xfonts-base and xdotool to exercise typing and reconnect to a live terminal. The v0.6 workflow runs both before publication.
 
 ## Update 0.2
 

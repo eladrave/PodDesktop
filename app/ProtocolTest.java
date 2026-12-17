@@ -10,7 +10,14 @@ public class ProtocolTest {
   Rfb r=new Rfb(new ByteArrayInputStream(fixture.toByteArray()),sent);
   boolean[] seen={false};
   try{r.run(new Rfb.Display(){
-   public void init(int w,int h){if(w!=1440||h!=810)throw new AssertionError();}
+   public void init(Viewport view){int w=view.width,h=view.height;if(w!=1440||h!=810)throw new AssertionError();
+    view.resize(690,1304);
+    if(!(view.right()>view.left()&&view.bottom()>view.top())||
+      !Float.isFinite(view.bottom())||!view.contains(345,652))throw new AssertionError("blank first frame");
+    view.toggle();
+    if(view.zoom!=2||Math.abs(view.x(345)-720)>1||Math.abs(view.y(652)-405)>1)
+      throw new AssertionError("wrong zoom center after handshake");
+   }
    public void put(int x,int y,int w,int h,byte[] p){
     if(x!=2||y!=5||w!=1||h!=1||p[0]!=0||(p[1]&255)!=248)throw new AssertionError();
     seen[0]=true;

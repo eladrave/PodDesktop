@@ -2,7 +2,7 @@
 set -euo pipefail
 d=$(mktemp -d)
 trap 'touch "$d/stop"; wait; rm -rf "$d"' EXIT
-javac -d "$d" app/{Keys,KeysTest,TerminalTest,Rfb,ProtocolTest}.java
+javac -d "$d" app/{Keys,KeysTest,TerminalTest,Rfb,Viewport,ProtocolTest}.java
 java -cp "$d" com.eladrave.poddesk.KeysTest
 java -cp "$d" com.eladrave.poddesk.ProtocolTest
 cat > "$d/read.sh" <<'SH'

@@ -9,7 +9,8 @@ java -jar ecj.jar -1.8 -proc:none -classpath "$sdk:xz.jar" -d out/classes app/{M
 (cd out; zip -q unsigned.apk classes.dex)
 "$b/zipalign" -f 4 out/unsigned.apk out/aligned.apk
 if [ ! -e private.p12 ]; then
- keytool -genkeypair -storetype PKCS12 -keystore private.p12 -storepass "$PASS" -alias pod -dname "CN=Pod Desktop Experimental" -keyalg RSA -keysize 3072 -validity 7500
+ echo "Missing private.p12. Restore your signing key or generate a separate development key." >&2
+ exit 1
 fi
-"$b/apksigner" sign --ks private.p12 --ks-pass env:PASS --out PodDesktop-0.5.apk out/aligned.apk
-"$b/apksigner" verify --verbose --print-certs PodDesktop-0.5.apk
+"$b/apksigner" sign --ks private.p12 --ks-pass env:PASS --out PodDesktop-0.6.apk out/aligned.apk
+"$b/apksigner" verify --verbose --print-certs PodDesktop-0.6.apk
