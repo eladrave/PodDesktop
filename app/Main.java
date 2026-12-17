@@ -16,8 +16,8 @@ public class Main extends Activity {
   super.onCreate(b);dir=getFilesDir();root=new File(dir,"ubuntu");
   getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(48,30,48,30);panel.setBackgroundColor(0xff101b30);
-  TextView title=new TextView(this);title.setText("Pod Desktop 0.3   /   Ubuntu 24.04");title.setTextSize(25);title.setTextColor(0xff65e6c6);panel.addView(title);
-  TextView hint=new TextView(this);hint.setText("First launch downloads Ubuntu and XFCE. Keep this window open on Wi-Fi.\nUse a physical keyboard and mouse. Back exits the session.");hint.setTextSize(16);panel.addView(hint);
+  TextView title=new TextView(this);title.setText("Pod Desktop 0.4   /   Ubuntu 24.04");title.setTextSize(25);title.setTextColor(0xff65e6c6);panel.addView(title);
+  TextView hint=new TextView(this);hint.setText("First launch downloads Ubuntu and XFCE. Keep this window open on Wi-Fi.\nTap Keyboard to type. Use Session to hide or shut down Ubuntu.");hint.setTextSize(16);panel.addView(hint);
   log=new TextView(this);log.setTypeface(android.graphics.Typeface.MONOSPACE);log.setGravity(Gravity.BOTTOM);log.setTextSize(13);log.setTextColor(0xffdbe8ff);
   panel.addView(log,new LinearLayout.LayoutParams(-1,0,1));
   retry=new Button(this);retry.setText("Start again");retry.setOnClickListener(v->start());panel.addView(retry);
@@ -171,14 +171,42 @@ public class Main extends Activity {
    stopSession(session,p);
    if(session!=null)state.edit().remove("active").commit();
 
-   if(!closing)runOnUiThread(()->{setContentView(panel);retry.setVisibility(View.VISIBLE);});
+   if(!closing)runOnUiThread(()->{desktopClosed();setContentView(panel);retry.setVisibility(View.VISIBLE);});
   }
  }
- public void onBackPressed(){
-  new AlertDialog.Builder(this).setTitle("Exit Ubuntu?").setMessage("Save your work first. The session will stop.").setPositiveButton("Exit",(d,i)->finish()).setNegativeButton("Cancel",null).show();
+ boolean live,visible,serviceStarted;
+ void desktopReady(){live=true;keepAlive();}
+ void keepAlive(){
+  if(!live||!visible||serviceStarted||closing)return;
+  try{
+   startForegroundService(new android.content.Intent(this,DesktopService.class));
+   serviceStarted=true;
+  }catch(RuntimeException e){
+   Toast.makeText(this,"Android limited background operation. Save work before leaving.",Toast.LENGTH_LONG).show();
+  }
  }
+ void desktopClosed(){
+  live=false;
+  if(serviceStarted)stopService(new android.content.Intent(this,DesktopService.class));
+  serviceStarted=false;
+ }
+ protected void onResume(){super.onResume();visible=true;keepAlive();}
+ protected void onPause(){visible=false;super.onPause();}
+ void sessionMenu(){
+  new AlertDialog.Builder(this).setTitle("Ubuntu session")
+   .setMessage("Keep running leaves windows open while Android allows. Shut down closes all apps and ends running commands. Save work first.")
+   .setPositiveButton("Keep running",(d,i)->moveTaskToBack(true))
+   .setNeutralButton("Shut down",(d,i)->confirmShutdown())
+   .setNegativeButton("Cancel",null).show();
+ }
+ void confirmShutdown(){
+  new AlertDialog.Builder(this).setTitle("Shut down Ubuntu?")
+   .setMessage("Unsaved work will be lost. Installed software and saved files stay on this device.")
+   .setPositiveButton("Shut down",(d,i)->finish()).setNegativeButton("Cancel",null).show();
+ }
+ public void onBackPressed(){if(live)sessionMenu();else confirmShutdown();}
  protected void onDestroy(){
-  closing=true;
+  closing=true;desktopClosed();
   LocalSocket client=sock;
   if(client!=null)new Thread(()->{
    try{client.shutdownInput();}catch(IOException ignored){}

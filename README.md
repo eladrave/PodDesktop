@@ -2,21 +2,33 @@
 
 Run Ubuntu 24.04 LTS and XFCE locally on ARM64 Android without rooting the device. PRoot runs Ubuntu processes and an in-app viewer displays the desktop over a private Unix socket. The target device is the INAIR Pod.
 
-**v0.3 is experimental.** The v0.2 desktop ran on a Pixel 10 Pro XL with Android 17, but reopening could fail until the app was force stopped. Version 0.3 addresses this with per-session sockets and display selection. Android relaunch and INAIR Pod compatibility still need device testing.
+**v0.4 is experimental.** The v0.2 desktop ran on a Pixel 10 Pro XL with Android 17. The new keyboard and background controls still need testing on Android and the INAIR Pod.
 
 ## Install
 
-1. Open the [v0.3 downloads](https://github.com/eladrave/PodDesktop/releases/tag/v0.3).
-2. On Android, download **PodDesktop03.zip** and extract it in Files. Tap **PodDesktop03.apk**. The standalone **PodDesktop-0.3.apk** is identical.
+1. Open the [v0.4 downloads](https://github.com/eladrave/PodDesktop/releases/tag/v0.4).
+2. On Android, download **PodDesktop04.zip** and extract it in Files. Tap **PodDesktop04.apk**. The standalone **PodDesktop-0.4.apk** is identical.
 3. Follow Android's installation prompts, then open Pod Desktop. No separate Termux installation is needed.
 
-Use Wi-Fi and allow at least 3.5 GB free (5 GB suggested). Pair a keyboard and mouse, open Pod Desktop and keep the app in the foreground. The first run downloads the runtime and Ubuntu, then apt installs XFCE. Later launches reuse the filesystem. Choose the default XFCE panel if prompted. Back and Exit terminate the session. Save work before exiting. App data is private. Clearing it or uninstalling deletes Linux files. There is no storage sharing or automatic backup.
+Use Wi-Fi and allow at least 3.5 GB free (5 GB suggested). Keep the app in the foreground during installation. The first run downloads the runtime and Ubuntu, then apt installs XFCE. Later launches reuse the filesystem. Choose the default XFCE panel if prompted. App data is private. Clearing it or uninstalling deletes Linux files. There is no storage sharing or automatic backup.
 
 If setup fails, capture the final on-screen lines and try Start again. Interrupted package setup attempts dpkg recovery. A damaged filesystem may require clearing app data, which destroys saved files. The Android process limit, restricted execution, DNS, background policies, memory pressure or unavailable package mirrors can prevent startup. Logs stay on screen. No analytics.
 
+## On-screen typing and background sessions
+
+Save work before updating. Install PodDesktop-0.4.apk over the existing app. If necessary, extract PodDesktop04.zip in Files and tap PodDesktop04.apk. Uninstalling erases your Ubuntu data.
+
+- Tap inside the terminal, then tap **Keyboard**. The desktop resizes above the Android keyboard. Use Android Back to dismiss it. Swipe across the shortcut row for more keys. Tap Ctrl once and then C for Ctrl+C.
+- Use **Session → Keep running** or Home to leave the desktop open. Return through the launcher or the running notification if enabled. The notification permission is optional.
+- Use **Session → Shut down** to end programs. Saved files and installed packages remain. Back with the keyboard hidden opens the session menu.
+
+Keep running uses an Android foreground service and can consume battery. It keeps the current session in memory. Android process termination, removing the task, Force Stop, app updates, XFCE logout and reboot can close all windows. Save important work.
+
+Keyboard events and terminal reconnection are tested on Linux. Android keyboard, background behavior and INAIR Pod compatibility need device testing.
+
 ## Design and limits
 
-The app intentionally targets API 28 for executable files in private storage. Android may warn about the old target. Intended only for personal experimentation. No network listening port is needed for VNC. TigerVNC uses an app-private Unix socket with no VNC password. X11 uses a generated cookie. Ubuntu runs as simulated root under PRoot and shares the Android kernel. PRoot is not a security boundary. Only run trusted software. No native boot, systemd, Docker guarantee, audio, 3D acceleration, clipboard bridge, soft keyboard or independent spatial windows. Rendering is raw RGB565 at 1440x810.
+The app intentionally targets API 28 for executable files in private storage. Android may warn about the old target. Intended only for personal experimentation. No network listening port is needed for VNC. TigerVNC uses an app-private Unix socket with no VNC password. X11 uses a generated cookie. Ubuntu runs as simulated root under PRoot and shares the Android kernel. PRoot is not a security boundary. Only run trusted software. No native boot, systemd, Docker guarantee, audio, 3D acceleration, clipboard bridge or independent spatial windows. Rendering is raw RGB565 at 1440x810.
 
 The runtime downloads are SHA-256 checked before extraction. Ubuntu packages use Ubuntu archive signature verification with the default Ubuntu ports mirrors. DNS uses the active network's advertised servers. This can differ from Android Private DNS. The app does not auto-upgrade installed packages. Use apt update and apt upgrade inside the desktop. The APK includes XZ for Java 1.10 (public domain). No Linux runtime is bundled.
 
@@ -53,7 +65,7 @@ Optional live test requires Linux with Unix sockets, xauth, xsetroot and a compa
 
 ## Restart test
 
-Run `timeout 55 bash restart-test.sh` on Linux with TigerVNC, xsetroot, xauth and Python 3. The test launches multiple X servers and verifies socket isolation and clean shutdown. The v0.3 workflow runs this test before publication.
+Run `timeout 55 bash restart-test.sh` on Linux with TigerVNC, xsetroot, xauth and Python 3. The test launches multiple X servers and verifies socket isolation and clean shutdown. Run `timeout 45 bash terminal-test.sh` with JDK 17+, xterm, xfonts-base and xdotool to exercise typing and reconnect to a live terminal. The v0.4 workflow runs both before publication.
 
 ## Update 0.2
 

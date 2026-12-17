@@ -1,17 +1,85 @@
 package com.eladrave.poddesk;
 import android.graphics.*;
+import android.view.inputmethod.*;
+import android.text.InputType;
+import android.widget.*;
 import android.view.*;
 import java.util.concurrent.*;
 import java.io.*;
 class Screen extends View implements Rfb.Display {
  final Main main;final Rfb r;Bitmap frame;RectF area=new RectF();Paint paint=new Paint(Paint.FILTER_BITMAP_FLAG);
  int[] colors;final ExecutorService send=Executors.newSingleThreadExecutor();
- Screen(Main m,Rfb r){super(m);main=m;this.r=r;setFocusableInTouchMode(true);}
+ final Keys keys;
+ Button control;
+ Screen(Main m,Rfb r){
+  super(m);main=m;this.r=r;setFocusableInTouchMode(true);
+  keys=new Keys(this::sendKey);
+ }
+ void sendKey(int symbol,boolean down){
+  if(send.isShutdown())return;
+  try{send.execute(()->{try{r.key(symbol,down);}catch(IOException ignored){}});}
+  catch(RejectedExecutionException ignored){}
+ }
+ void updateControl(){
+  if(control!=null)control.setTextColor(keys.control()?0xff64e9c6:0xffe5edf8);
+ }
+ int dp(int v){return Math.round(v*getResources().getDisplayMetrics().density);}
+ Button button(LinearLayout row,String name,OnClickListener action){
+  Button b=new Button(main);
+  b.setAllCaps(false);b.setText(name);b.setTextSize(14);b.setSingleLine();
+  b.setTextColor(0xffe5edf8);b.setMinWidth(0);b.setMinimumWidth(dp(46));
+  b.setPadding(dp(9),0,dp(9),0);b.setFocusable(false);
+  b.setBackgroundResource(android.R.drawable.list_selector_background);
+  b.setOnClickListener(action);row.addView(b,new LinearLayout.LayoutParams(-2,dp(46)));
+  return b;
+ }
+ void special(LinearLayout row,String label,int sym){
+  button(row,label,v->{keys.key(sym);updateControl();});
+ }
+ void postDisplay(){main.runOnUiThread(()->{
+  if(main.closing||send.isShutdown())return;
+  LinearLayout column=new LinearLayout(main);column.setOrientation(LinearLayout.VERTICAL);
+  column.setBackgroundColor(0xff070d16);
+  column.addView(this,new LinearLayout.LayoutParams(-1,0,1));
+  LinearLayout bar=new LinearLayout(main);bar.setBackgroundColor(0xff142237);
+  button(bar,"Keyboard",v->{
+   requestFocus();
+   post(()->main.getSystemService(InputMethodManager.class).showSoftInput(this,0));
+  }).setTextColor(0xff64e9c6);
+  HorizontalScrollView scroll=new HorizontalScrollView(main);
+  LinearLayout row=new LinearLayout(main);scroll.addView(row);
+  bar.addView(scroll,new LinearLayout.LayoutParams(0,dp(46),1));
+  control=button(row,"Ctrl",v->{keys.armControl(!keys.control());updateControl();});
+  special(row,"Tab",0xff09);special(row,"Esc",0xff1b);
+  special(row,"↑",0xff52);special(row,"↓",0xff54);
+  special(row,"←",0xff51);special(row,"→",0xff53);
+  special(row,"Enter",0xff0d);special(row,"Del",0xffff);
+  button(bar,"Session",v->main.sessionMenu());
+  column.addView(bar);
+  main.setContentView(column);requestFocus();main.desktopReady();
+ });}
+ @Override public boolean onCheckIsTextEditor(){return true;}
+ @Override public InputConnection onCreateInputConnection(EditorInfo info){
+  info.inputType=InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+    |InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS|InputType.TYPE_TEXT_FLAG_MULTI_LINE;
+  info.imeOptions=EditorInfo.IME_FLAG_NO_EXTRACT_UI|EditorInfo.IME_FLAG_NO_FULLSCREEN
+    |EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING|EditorInfo.IME_ACTION_NONE;
+  info.initialSelStart=info.initialSelEnd=0;
+  keys.finish();
+  return new BaseInputConnection(this,false){
+   public boolean commitText(CharSequence s,int cursor){keys.text(s,false);updateControl();return true;}
+   public boolean setComposingText(CharSequence s,int cursor){keys.text(s,true);updateControl();return true;}
+   public boolean finishComposingText(){keys.finish();return true;}
+   public boolean deleteSurroundingText(int before,int after){keys.delete(before,after);updateControl();return true;}
+   public boolean deleteSurroundingTextInCodePoints(int before,int after){return deleteSurroundingText(before,after);}
+   public boolean performEditorAction(int action){keys.key(0xff0d);updateControl();return true;}
+   public boolean sendKeyEvent(KeyEvent e){return Screen.this.dispatchKeyEvent(e);}
+  };
+ }
  public void init(int w,int h){
   frame=Bitmap.createBitmap(w,h,Bitmap.Config.RGB_565);colors=new int[w*h];
   postDisplay();
  }
- void postDisplay(){main.runOnUiThread(()->{if(!main.closing){main.setContentView(this);requestFocus();}});}
  public void put(int x,int y,int w,int h,byte[] p){
   for(int i=0;i<w*h;i++){
    int v=(p[i*2]&255)|(p[i*2+1]<<8);
@@ -27,6 +95,8 @@ class Screen extends View implements Rfb.Display {
   synchronized(frame){c.drawBitmap(frame,null,area,paint);}
  }
  boolean mouse(MotionEvent e){
+  if(send.isShutdown()||area.isEmpty())return true;
+  if(e.getActionMasked()==MotionEvent.ACTION_DOWN)keys.finish();
   int x=Math.max(0,Math.min(r.w-1,(int)((e.getX()-area.left)*r.w/area.width())));
   int y=Math.max(0,Math.min(r.h-1,(int)((e.getY()-area.top)*r.h/area.height())));
   int a=e.getActionMasked(),b=e.getButtonState();
@@ -51,8 +121,13 @@ class Screen extends View implements Rfb.Display {
   }
  }
  public boolean dispatchKeyEvent(KeyEvent e){
+  if(e.getAction()==KeyEvent.ACTION_MULTIPLE&&e.getCharacters()!=null){
+   keys.text(e.getCharacters(),false);updateControl();return true;
+  }
   int k=sym(e);if(k<=0)return super.dispatchKeyEvent(e);boolean down=e.getAction()==0;
-  send.execute(()->{try{r.key(k,down);}catch(IOException ignored){}});
+  if(down&&keys.control()){keys.key(k);updateControl();return true;}
+  keys.finish();
+  sendKey(k,down);
   return true;
  }
 }

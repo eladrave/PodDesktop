@@ -1,0 +1,42 @@
+name: Publish Pod Desktop v0.4
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-v04.yml', 'releases/v0.4/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: release-v04
+jobs:
+  publish:
+    if: github.repository == 'eladrave/PodDesktop' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Verify downloads and signed Android package
+        working-directory: releases/v0.4
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum -c SHA256SUMS
+          unzip -p PodDesktop04.zip PodDesktop04.apk | cmp - PodDesktop-0.4.apk
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$signer" verify --print-certs PodDesktop-0.4.apk | tee "$RUNNER_TEMP/signers.txt"
+          grep -Fi '1746b7aa64ed09bcb0d5a464e5779c153898a3c5f678e5d6601582c59b42bfe5' "$RUNNER_TEMP/signers.txt"
+      - name: Exercise display restart with a live TigerVNC server
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends tigervnc-standalone-server xauth x11-xserver-utils x11-xkb-utils xkb-data xterm xdotool xfonts-base
+          timeout 55 bash restart-test.sh
+          timeout 45 bash terminal-test.sh
+      - name: Publish signed downloads
+        working-directory: releases/v0.4
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view v0.4 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then exit 0; fi
+          gh release create v0.4 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title 'Pod Desktop v0.4' --notes-file notes.md PodDesktop-0.4.apk PodDesktop04.zip SHA256SUMS
