@@ -6,7 +6,7 @@ Run Ubuntu 24.04 LTS and XFCE locally on ARM64 Android without rooting the devic
 
 ## Install
 
-1. Open the [v0.2 downloads](https://github.com/eladrave/PodDesktop/tree/main/releases/v0.2).
+1. Open the [v0.2 downloads](https://github.com/eladrave/PodDesktop/releases/tag/v0.2).
 2. On Android, download **PodDesktop02.zip** and extract it in Files. Tap **PodDesktop02.apk**. The standalone **PodDesktop-0.2.apk** is identical.
 3. Follow Android's installation prompts, then open Pod Desktop. No separate Termux installation is needed.
 
