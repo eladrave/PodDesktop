@@ -11,7 +11,7 @@ class Screen extends View implements Rfb.Display {
   frame=Bitmap.createBitmap(w,h,Bitmap.Config.RGB_565);colors=new int[w*h];
   postDisplay();
  }
- void postDisplay(){main.runOnUiThread(()->{main.setContentView(this);requestFocus();});}
+ void postDisplay(){main.runOnUiThread(()->{if(!main.closing){main.setContentView(this);requestFocus();}});}
  public void put(int x,int y,int w,int h,byte[] p){
   for(int i=0;i<w*h;i++){
    int v=(p[i*2]&255)|(p[i*2+1]<<8);

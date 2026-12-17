@@ -9,20 +9,21 @@ import java.nio.file.*;
 import java.util.*;
 public class Main extends Activity {
  File dir,root;TextView log;Button retry;LinearLayout panel;
- volatile Process proc;volatile LocalSocket sock;volatile boolean closing;
+ volatile LocalSocket sock;volatile boolean closing;
+ static final Object SESSION_LOCK=new Object();
  StringBuilder tail=new StringBuilder();
  public void onCreate(Bundle b){
   super.onCreate(b);dir=getFilesDir();root=new File(dir,"ubuntu");
   getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(48,30,48,30);panel.setBackgroundColor(0xff101b30);
-  TextView title=new TextView(this);title.setText("Pod Desktop 0.2   /   Ubuntu 24.04");title.setTextSize(25);title.setTextColor(0xff65e6c6);panel.addView(title);
+  TextView title=new TextView(this);title.setText("Pod Desktop 0.3   /   Ubuntu 24.04");title.setTextSize(25);title.setTextColor(0xff65e6c6);panel.addView(title);
   TextView hint=new TextView(this);hint.setText("First launch downloads Ubuntu and XFCE. Keep this window open on Wi-Fi.\nUse a physical keyboard and mouse. Back exits the session.");hint.setTextSize(16);panel.addView(hint);
   log=new TextView(this);log.setTypeface(android.graphics.Typeface.MONOSPACE);log.setGravity(Gravity.BOTTOM);log.setTextSize(13);log.setTextColor(0xffdbe8ff);
   panel.addView(log,new LinearLayout.LayoutParams(-1,0,1));
   retry=new Button(this);retry.setText("Start again");retry.setOnClickListener(v->start());panel.addView(retry);
   setContentView(panel);start();
  }
- void start(){retry.setVisibility(View.GONE);new Thread(this::runDesktop).start();}
+ void start(){retry.setVisibility(View.GONE);new Thread(()->{synchronized(SESSION_LOCK){if(!closing)runDesktop();}}).start();}
  void line(String l){
   if(l.length()>300)l=l.substring(0,300);
   synchronized(tail){
@@ -83,7 +84,7 @@ public class Main extends Activity {
    File logFile=new File(dir,"check.log");
    Process test=null;
    try{
-    proc=test=guest(mode,"/probe.sh").redirectOutput(logFile).start();
+    test=guest(mode,"/probe.sh").redirectOutput(logFile).start();
     if(!test.waitFor(25,java.util.concurrent.TimeUnit.SECONDS)){test.destroyForcibly();line("Probe timed out");summary+=" "+mode+":timeout";continue;}
     String report=new String(Files.readAllBytes(logFile.toPath()),"UTF-8");
     if(test.exitValue()==0&&report.contains("POD_CHECK_OK")&&!report.contains("Function not implemented")){
@@ -93,39 +94,83 @@ public class Main extends Activity {
     summary+=" "+mode+":"+test.exitValue();
     line(report.substring(Math.max(0,report.length()-350)));
    }catch(IOException e){line(e.toString());summary+=" "+mode+":error";}
-   finally{if(test!=null&&test.isAlive())test.destroyForcibly();proc=null;}
+   finally{if(test!=null&&test.isAlive())test.destroyForcibly();}
   }
   throw new IOException("No working mode."+summary+" Android "+android.os.Build.VERSION.SDK_INT+" kernel "+System.getProperty("os.version"));
  }
- void runDesktop(){
-  Screen screen=null;Process p=null;
+ LocalSocket connect(File session)throws IOException{
+  LocalSocket client=new LocalSocket();
   try{
-   setup();if(closing)return;
-   line("4 / 4   Starting PRoot and checking XFCE packages");
-   File socket=new File(root,"tmp/pod.sock");socket.delete();
-   try(InputStream input=getAssets().open("probe.sh")){Files.copy(input,new File(root,"probe.sh").toPath(),StandardCopyOption.REPLACE_EXISTING);}
-   int mode=choose();
-   if(closing)return;
-   ProcessBuilder pb=guest(mode,"/pod.sh");
-   proc=p=pb.start();p.getOutputStream().close();
-   InputStream output=p.getInputStream();
-   Thread reader=new Thread(()->{try(BufferedReader r=new BufferedReader(new InputStreamReader(output))){String s;while((s=r.readLine())!=null)line(s);}catch(IOException ignored){}});reader.start();
-   int errors=0;
-   while(!closing&&p.isAlive()){
-    if(!socket.exists()){Thread.sleep(400);continue;}
-    sock=new LocalSocket();
-    try{sock.connect(new LocalSocketAddress(socket.toString(),LocalSocketAddress.Namespace.FILESYSTEM));break;}
-    catch(IOException e){sock.close();sock=null;if(++errors>=15)throw e;Thread.sleep(300);}
+   client.connect(new LocalSocketAddress(new File(session,"rfb").getPath(),LocalSocketAddress.Namespace.FILESYSTEM));
+   return client;
+  }catch(IOException e){client.close();throw e;}
+ }
+ void stopSession(File session,Process p){
+  if(session!=null&&session.isDirectory()){
+   try{new File(session,"stop").createNewFile();}catch(IOException ignored){}
+  }
+  if(p==null)return;
+  try{
+   if(!p.waitFor(5,java.util.concurrent.TimeUnit.SECONDS)){
+    p.destroy();
+    if(!p.waitFor(2,java.util.concurrent.TimeUnit.SECONDS))p.destroyForcibly();
+   }
+  }catch(InterruptedException e){Thread.currentThread().interrupt();p.destroy();}
+ }
+ void runDesktop(){
+  Screen screen=null;Process p=null;File session=null;
+  android.content.SharedPreferences state=getSharedPreferences("desktop3",0);
+  try{
+   String last=state.getString("active","");
+   if(last.matches("pod-[a-f0-9]{12}")){
+    File old=new File(root,"tmp/"+last);
+    if(new File(old,"ready").exists()&&!new File(old,"stop").exists()){
+     try{
+      sock=connect(old);
+      session=old;
+      line("Reconnecting to desktop");
+     }catch(IOException stale){line("Previous display unavailable. Starting a new one.");}
+    }
+   }
+   if(sock==null){
+    setup();if(closing)return;
+    line("4 / 4   Starting PRoot and checking XFCE packages");
+    for(String name:new String[]{"probe","display"}){
+     try(InputStream input=getAssets().open(name+".sh")){
+      Files.copy(input,new File(root,name.equals("probe")?"probe.sh":"pod-display.sh").toPath(),StandardCopyOption.REPLACE_EXISTING);
+     }
+    }
+    int mode=choose();
+    if(closing)return;
+    String id="pod-"+UUID.randomUUID().toString().replace("-","").substring(0,12);
+    session=new File(root,"tmp/"+id);
+    if(!session.mkdir())throw new IOException("Cannot create display directory");
+    android.system.Os.chmod(session.getPath(),0700);
+    state.edit().putString("active",id).commit();
+    ProcessBuilder pb=guest(mode,"/pod.sh");
+    pb.command().add("/tmp/"+id);
+    p=pb.start();p.getOutputStream().close();
+    InputStream output=p.getInputStream();
+    Thread reader=new Thread(()->{try(BufferedReader r=new BufferedReader(new InputStreamReader(output))){String s;while((s=r.readLine())!=null)line(s);}catch(IOException ignored){}});reader.start();
+    int errors=0;
+    while(!closing&&p.isAlive()){
+     if(!new File(session,"ready").exists()){Thread.sleep(250);continue;}
+     try{sock=connect(session);break;}
+     catch(IOException e){if(++errors>=15)throw e;Thread.sleep(300);}
+    }
+    if(closing)return;
+    if(sock==null){reader.join(1000);throw new IOException("Ubuntu exited with status "+p.waitFor());}
    }
    if(closing)return;
-   if(sock==null){reader.join(1000);throw new IOException("Ubuntu exited with status "+p.waitFor());}
    Rfb r=new Rfb(sock.getInputStream(),sock.getOutputStream());
    screen=new Screen(this,r);r.run(screen);
-  }catch(Exception e){line("Session ended. "+e);}
+  }catch(Exception e){if(!closing)line("Session ended. "+e);}
   finally{
    if(screen!=null)screen.send.shutdownNow();
    if(sock!=null)try{sock.close();}catch(Exception ignored){}sock=null;
-   if(p!=null&&p.isAlive())p.destroy();proc=null;
+   stopSession(session,p);
+   if(session!=null)state.edit().remove("active").commit();
+
    if(!closing)runOnUiThread(()->{setContentView(panel);retry.setVisibility(View.VISIBLE);});
   }
  }
@@ -133,6 +178,12 @@ public class Main extends Activity {
   new AlertDialog.Builder(this).setTitle("Exit Ubuntu?").setMessage("Save your work first. The session will stop.").setPositiveButton("Exit",(d,i)->finish()).setNegativeButton("Cancel",null).show();
  }
  protected void onDestroy(){
-  closing=true;Process p=proc;if(p!=null)p.destroy();try{if(sock!=null)sock.close();}catch(Exception ignored){}super.onDestroy();
+  closing=true;
+  LocalSocket client=sock;
+  if(client!=null)new Thread(()->{
+   try{client.shutdownInput();}catch(IOException ignored){}
+   try{client.close();}catch(IOException ignored){}
+  }).start();
+  super.onDestroy();
  }
 }

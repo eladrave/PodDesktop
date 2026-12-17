@@ -2,12 +2,12 @@
 
 Run Ubuntu 24.04 LTS and XFCE locally on ARM64 Android without rooting the device. PRoot runs Ubuntu processes and an in-app viewer displays the desktop over a private Unix socket. The target device is the INAIR Pod.
 
-**v0.2 is experimental.** On a Pixel 10 Pro XL running Android 17, the APK installed after extraction from the ZIP and Ubuntu setup began. A complete desktop session and INAIR Pod compatibility remain unverified.
+**v0.3 is experimental.** The v0.2 desktop ran on a Pixel 10 Pro XL with Android 17, but reopening could fail until the app was force stopped. Version 0.3 addresses this with per-session sockets and display selection. Android relaunch and INAIR Pod compatibility still need device testing.
 
 ## Install
 
-1. Open the [v0.2 downloads](https://github.com/eladrave/PodDesktop/releases/tag/v0.2).
-2. On Android, download **PodDesktop02.zip** and extract it in Files. Tap **PodDesktop02.apk**. The standalone **PodDesktop-0.2.apk** is identical.
+1. Open the [v0.3 downloads](https://github.com/eladrave/PodDesktop/releases/tag/v0.3).
+2. On Android, download **PodDesktop03.zip** and extract it in Files. Tap **PodDesktop03.apk**. The standalone **PodDesktop-0.3.apk** is identical.
 3. Follow Android's installation prompts, then open Pod Desktop. No separate Termux installation is needed.
 
 Use Wi-Fi and allow at least 3.5 GB free (5 GB suggested). Pair a keyboard and mouse, open Pod Desktop and keep the app in the foreground. The first run downloads the runtime and Ubuntu, then apt installs XFCE. Later launches reuse the filesystem. Choose the default XFCE panel if prompted. Back and Exit terminate the session. Save work before exiting. App data is private. Clearing it or uninstalling deletes Linux files. There is no storage sharing or automatic backup.
@@ -50,6 +50,10 @@ java -cp checks com.eladrave.poddesk.Test
 ```
 
 Optional live test requires Linux with Unix sockets, xauth, xsetroot and a compatible Xtigervnc at v/usr/bin/Xtigervnc. Use bash display-test.sh in a private directory with display 73 free. This test could not run in the build sandbox. The simulated protocol test does not validate Android input or real server compatibility.
+
+## Restart test
+
+Run `timeout 55 bash restart-test.sh` on Linux with TigerVNC, xsetroot, xauth and Python 3. The test launches multiple X servers and verifies socket isolation and clean shutdown. The v0.3 workflow runs this test before publication.
 
 ## Update 0.2
 

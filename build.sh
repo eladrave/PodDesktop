@@ -11,5 +11,5 @@ java -jar ecj.jar -1.8 -proc:none -classpath "$sdk:xz.jar" -d out/classes app/{M
 if [ ! -e private.p12 ]; then
  keytool -genkeypair -storetype PKCS12 -keystore private.p12 -storepass "$PASS" -alias pod -dname "CN=Pod Desktop Experimental" -keyalg RSA -keysize 3072 -validity 7500
 fi
-"$b/apksigner" sign --ks private.p12 --ks-pass env:PASS --out PodDesktop-0.2.apk out/aligned.apk
-"$b/apksigner" verify --verbose --print-certs PodDesktop-0.2.apk
+"$b/apksigner" sign --ks private.p12 --ks-pass env:PASS --out PodDesktop-0.3.apk out/aligned.apk
+"$b/apksigner" verify --verbose --print-certs PodDesktop-0.3.apk
