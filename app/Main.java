@@ -16,7 +16,7 @@ public class Main extends Activity {
   super.onCreate(b);dir=getFilesDir();root=new File(dir,"ubuntu");
   getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(48,30,48,30);panel.setBackgroundColor(0xff101b30);
-  TextView title=new TextView(this);title.setText("Pod Desktop 0.4   /   Ubuntu 24.04");title.setTextSize(25);title.setTextColor(0xff65e6c6);panel.addView(title);
+  TextView title=new TextView(this);title.setText("Pod Desktop 0.5   /   Ubuntu 24.04");title.setTextSize(25);title.setTextColor(0xff65e6c6);panel.addView(title);
   TextView hint=new TextView(this);hint.setText("First launch downloads Ubuntu and XFCE. Keep this window open on Wi-Fi.\nTap Keyboard to type. Use Session to hide or shut down Ubuntu.");hint.setTextSize(16);panel.addView(hint);
   log=new TextView(this);log.setTypeface(android.graphics.Typeface.MONOSPACE);log.setGravity(Gravity.BOTTOM);log.setTextSize(13);log.setTextColor(0xffdbe8ff);
   panel.addView(log,new LinearLayout.LayoutParams(-1,0,1));

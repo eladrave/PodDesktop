@@ -2,21 +2,29 @@
 
 Run Ubuntu 24.04 LTS and XFCE locally on ARM64 Android without rooting the device. PRoot runs Ubuntu processes and an in-app viewer displays the desktop over a private Unix socket. The target device is the INAIR Pod.
 
-**v0.4 is experimental.** The v0.2 desktop ran on a Pixel 10 Pro XL with Android 17. The new keyboard and background controls still need testing on Android and the INAIR Pod.
+**v0.5 is experimental.** The v0.2 desktop ran on a Pixel 10 Pro XL with Android 17. Touch gestures, keyboard and background controls still need testing on Android and the INAIR Pod.
 
 ## Install
 
-1. Open the [v0.4 downloads](https://github.com/eladrave/PodDesktop/releases/tag/v0.4).
-2. On Android, download **PodDesktop04.zip** and extract it in Files. Tap **PodDesktop04.apk**. The standalone **PodDesktop-0.4.apk** is identical.
+1. Open the [v0.5 downloads](https://github.com/eladrave/PodDesktop/releases/tag/v0.5).
+2. On Android, download **PodDesktop05.zip** and extract it in Files. Tap **PodDesktop05.apk**. The standalone **PodDesktop-0.5.apk** is identical.
 3. Follow Android's installation prompts, then open Pod Desktop. No separate Termux installation is needed.
 
 Use Wi-Fi and allow at least 3.5 GB free (5 GB suggested). Keep the app in the foreground during installation. The first run downloads the runtime and Ubuntu, then apt installs XFCE. Later launches reuse the filesystem. Choose the default XFCE panel if prompted. App data is private. Clearing it or uninstalling deletes Linux files. There is no storage sharing or automatic backup.
 
 If setup fails, capture the final on-screen lines and try Start again. Interrupted package setup attempts dpkg recovery. A damaged filesystem may require clearing app data, which destroys saved files. The Android process limit, restricted execution, DNS, background policies, memory pressure or unavailable package mirrors can prevent startup. Logs stay on screen. No analytics.
 
+## Zoom and move around the desktop
+
+- Spread two fingers to zoom in up to 8×. Pinch inward to zoom out. Slide both fingers together to pan.
+- While zoomed, swipe with one finger to pan. Tap to click. To move an Ubuntu window or select text, hold briefly and then drag.
+- Tap **2×** for quick magnification or **Fit** to see the full desktop. At Fit, a one-finger drag works normally in Ubuntu.
+
+Zoom applies to the Ubuntu view. The toolbar stays accessible, and the viewer keeps the center of the desktop in view where possible when the keyboard appears or the phone rotates.
+
 ## On-screen typing and background sessions
 
-Save work before updating. Install PodDesktop-0.4.apk over the existing app. If necessary, extract PodDesktop04.zip in Files and tap PodDesktop04.apk. Uninstalling erases your Ubuntu data.
+Save work before updating. Install PodDesktop-0.5.apk over the existing app. If necessary, extract PodDesktop05.zip in Files and tap PodDesktop05.apk. Uninstalling erases your Ubuntu data.
 
 - Tap inside the terminal, then tap **Keyboard**. The desktop resizes above the Android keyboard. Use Android Back to dismiss it. Swipe across the shortcut row for more keys. Tap Ctrl once and then C for Ctrl+C.
 - Use **Session → Keep running** or Home to leave the desktop open. Return through the launcher or the running notification if enabled. The notification permission is optional.
@@ -65,7 +73,7 @@ Optional live test requires Linux with Unix sockets, xauth, xsetroot and a compa
 
 ## Restart test
 
-Run `timeout 55 bash restart-test.sh` on Linux with TigerVNC, xsetroot, xauth and Python 3. The test launches multiple X servers and verifies socket isolation and clean shutdown. Run `timeout 45 bash terminal-test.sh` with JDK 17+, xterm, xfonts-base and xdotool to exercise typing and reconnect to a live terminal. The v0.4 workflow runs both before publication.
+Run `timeout 55 bash restart-test.sh` on Linux with TigerVNC, xsetroot, xauth and Python 3. The test launches multiple X servers and verifies socket isolation and clean shutdown. Run `timeout 45 bash terminal-test.sh` with JDK 17+, xterm, xfonts-base and xdotool to exercise typing and reconnect to a live terminal. The v0.5 workflow runs both before publication.
 
 ## Update 0.2
 

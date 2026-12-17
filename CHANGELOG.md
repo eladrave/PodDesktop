@@ -1,5 +1,13 @@
 # Changes
 
+## v0.5 (prerelease)
+
+- Spread two fingers to zoom in up to 8×. Pinch inward to zoom out. Slide both fingers together to pan.
+- While zoomed, swipe with one finger to pan. Tap to click. To move an Ubuntu window or select text, hold briefly and then drag.
+- Tap **2×** for quick magnification or **Fit** to see the full desktop. At Fit, a one-finger drag works normally in Ubuntu.
+
+Zoom applies to the Ubuntu view. The toolbar stays accessible, and the viewer keeps the center of the desktop in view where possible when the keyboard appears or the phone rotates.
+
 ## v0.4 (prerelease)
 
 Save work before updating. Install PodDesktop-0.4.apk over the existing app. If necessary, extract PodDesktop04.zip in Files and tap PodDesktop04.apk. Uninstalling erases your Ubuntu data.

@@ -14,6 +14,8 @@ class Screen extends View implements Rfb.Display {
  Screen(Main m,Rfb r){
   super(m);main=m;this.r=r;setFocusableInTouchMode(true);
   keys=new Keys(this::sendKey);
+  viewport=new Viewport(r.w,r.h);
+  touch=new Touch(viewport,ViewConfiguration.get(m).getScaledTouchSlop(),this::pointer);
  }
  void sendKey(int symbol,boolean down){
   if(send.isShutdown())return;
@@ -54,6 +56,9 @@ class Screen extends View implements Rfb.Display {
   special(row,"↑",0xff52);special(row,"↓",0xff54);
   special(row,"←",0xff51);special(row,"→",0xff53);
   special(row,"Enter",0xff0d);special(row,"Del",0xffff);
+  fitButton=button(bar,"2×",v->{touch.cancel();viewport.toggle();refreshZoom();});
+  fitButton.setContentDescription("Zoom to twice the size");
+  fitButton.setTextColor(0xff64e9c6);
   button(bar,"Session",v->main.sessionMenu());
   column.addView(bar);
   main.setContentView(column);requestFocus();main.desktopReady();
@@ -88,24 +93,74 @@ class Screen extends View implements Rfb.Display {
   synchronized(frame){frame.setPixels(colors,0,w,x,y,w,h);}
   postInvalidateOnAnimation();
  }
+ final Viewport viewport;
+ final Touch touch;
+ Button fitButton;
+ final Runnable longPress=this::holdPointer;
+ void holdPointer(){
+  if(touch.hold())performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+ }
+ void refreshZoom(){
+  boolean zoomed=viewport.zoom>1;
+  String label=zoomed?"Fit":"2×";
+  if(fitButton!=null&&!label.contentEquals(fitButton.getText())){
+   fitButton.setText(label);
+   fitButton.setContentDescription(zoomed?"Fit entire desktop":"Zoom to twice the size");
+  }
+  invalidate();
+ }
+ @Override protected void onSizeChanged(int w,int h,int oldW,int oldH){
+  removeCallbacks(longPress);touch.cancel();viewport.resize(w,h);
+ }
  protected void onDraw(Canvas c){
-  float s=Math.min(getWidth()/(float)r.w,getHeight()/(float)r.h);
-  float l=(getWidth()-s*r.w)/2,t=(getHeight()-s*r.h)/2;
-  area.set(l,t,l+s*r.w,t+s*r.h);
+  area.set(viewport.left(),viewport.top(),viewport.right(),viewport.bottom());
   synchronized(frame){c.drawBitmap(frame,null,area,paint);}
+ }
+ void pointer(int x,int y,int mask){
+  if(send.isShutdown())return;
+  try{send.execute(()->{try{r.pointer(x,y,mask);if(mask>=8)r.pointer(x,y,0);}catch(IOException ignored){}});}
+  catch(RejectedExecutionException ignored){}
  }
  boolean mouse(MotionEvent e){
   if(send.isShutdown()||area.isEmpty())return true;
-  if(e.getActionMasked()==MotionEvent.ACTION_DOWN)keys.finish();
-  int x=Math.max(0,Math.min(r.w-1,(int)((e.getX()-area.left)*r.w/area.width())));
-  int y=Math.max(0,Math.min(r.h-1,(int)((e.getY()-area.top)*r.h/area.height())));
   int a=e.getActionMasked(),b=e.getButtonState();
+  if(a==MotionEvent.ACTION_DOWN)keys.finish();
   int mask=a==MotionEvent.ACTION_SCROLL?(e.getAxisValue(MotionEvent.AXIS_VSCROLL)>0?8:16):
    a==MotionEvent.ACTION_UP||a==MotionEvent.ACTION_CANCEL?0:(b&2)!=0?4:(b&4)!=0?2:(b&1)!=0||a==0||a==2?1:0;
-  send.execute(()->{try{r.pointer(x,y,mask);if(mask>=8)r.pointer(x,y,0);}catch(IOException ignored){}});
+  pointer(viewport.x(e.getX()),viewport.y(e.getY()),mask);
   return true;
  }
- public boolean onTouchEvent(MotionEvent e){return mouse(e);}
+ @Override public boolean onTouchEvent(MotionEvent e){
+  if(e.getToolType(0)!=MotionEvent.TOOL_TYPE_FINGER&&!e.isFromSource(InputDevice.SOURCE_TOUCHSCREEN))return mouse(e);
+  if(e.getToolType(0)==MotionEvent.TOOL_TYPE_STYLUS)return mouse(e);
+  int a=e.getActionMasked();
+  if(a!=MotionEvent.ACTION_MOVE)removeCallbacks(longPress);
+  switch(a){
+   case MotionEvent.ACTION_DOWN:
+    keys.finish();
+    touch.down(e.getX(),e.getY());
+    if(viewport.zoom>1)postDelayed(longPress,ViewConfiguration.getLongPressTimeout());
+    break;
+   case MotionEvent.ACTION_POINTER_DOWN:
+   case MotionEvent.ACTION_MOVE:
+    if(e.getPointerCount()>=2){
+     touch.pair(e.getX(0),e.getY(0),e.getX(1),e.getY(1),a==MotionEvent.ACTION_POINTER_DOWN);
+     refreshZoom();
+    }else{
+     touch.move(e.getX(),e.getY());
+     if(viewport.zoom>1)invalidate();
+    }
+    break;
+   case MotionEvent.ACTION_POINTER_UP:touch.lifted();break;
+   case MotionEvent.ACTION_UP:touch.up(e.getX(),e.getY());break;
+   case MotionEvent.ACTION_CANCEL:touch.cancel();break;
+  }
+  return true;
+ }
+ @Override public void onWindowFocusChanged(boolean focused){
+  super.onWindowFocusChanged(focused);
+  if(!focused){removeCallbacks(longPress);touch.cancel();}
+ }
  public boolean onGenericMotionEvent(MotionEvent e){return mouse(e);}
  public boolean onHoverEvent(MotionEvent e){return mouse(e);}
  int sym(KeyEvent e){
