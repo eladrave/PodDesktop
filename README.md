@@ -1,0 +1,69 @@
+# Pod Desktop
+
+Run Ubuntu 24.04 LTS and XFCE locally on ARM64 Android without rooting the device. PRoot runs Ubuntu processes and an in-app viewer displays the desktop over a private Unix socket. The target device is the INAIR Pod.
+
+**v0.2 is experimental.** On a Pixel 10 Pro XL running Android 17, the APK installed after extraction from the ZIP and Ubuntu setup began. A complete desktop session and INAIR Pod compatibility remain unverified.
+
+## Install
+
+1. Open the [v0.2 downloads](https://github.com/eladrave/PodDesktop/tree/main/releases/v0.2).
+2. On Android, download **PodDesktop02.zip** and extract it in Files. Tap **PodDesktop02.apk**. The standalone **PodDesktop-0.2.apk** is identical.
+3. Follow Android's installation prompts, then open Pod Desktop. No separate Termux installation is needed.
+
+Use Wi-Fi and allow at least 3.5 GB free (5 GB suggested). Pair a keyboard and mouse, open Pod Desktop and keep the app in the foreground. The first run downloads the runtime and Ubuntu, then apt installs XFCE. Later launches reuse the filesystem. Choose the default XFCE panel if prompted. Back and Exit terminate the session. Save work before exiting. App data is private. Clearing it or uninstalling deletes Linux files. There is no storage sharing or automatic backup.
+
+If setup fails, capture the final on-screen lines and try Start again. Interrupted package setup attempts dpkg recovery. A damaged filesystem may require clearing app data, which destroys saved files. The Android process limit, restricted execution, DNS, background policies, memory pressure or unavailable package mirrors can prevent startup. Logs stay on screen. No analytics.
+
+## Design and limits
+
+The app intentionally targets API 28 for executable files in private storage. Android may warn about the old target. Intended only for personal experimentation. No network listening port is needed for VNC. TigerVNC uses an app-private Unix socket with no VNC password. X11 uses a generated cookie. Ubuntu runs as simulated root under PRoot and shares the Android kernel. PRoot is not a security boundary. Only run trusted software. No native boot, systemd, Docker guarantee, audio, 3D acceleration, clipboard bridge, soft keyboard or independent spatial windows. Rendering is raw RGB565 at 1440x810.
+
+The runtime downloads are SHA-256 checked before extraction. Ubuntu packages use Ubuntu archive signature verification with the default Ubuntu ports mirrors. DNS uses the active network's advertised servers. This can differ from Android Private DNS. The app does not auto-upgrade installed packages. Use apt update and apt upgrade inside the desktop. The APK includes XZ for Java 1.10 (public domain). No Linux runtime is bundled.
+
+- https://github.com/CypherpunkArmory/UserLAnd-Assets-Support/releases/tag/v1.4.36 (arm64-v8a-assets.zip, PRoot, loader and libtalloc)
+- https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/ (ubuntu-base-24.04.5-base-arm64.tar.gz)
+- https://developer.android.com/about/versions/10/behavior-changes-10
+
+## Rebuild on Linux with Java 21, Python 3.11+, zip, unzip and curl
+
+The signing key is excluded. Retain your own key to update your rebuild. A different key requires uninstalling the previous version, which erases data.
+
+```bash
+curl -fLSs https://dl.google.com/android/repository/build-tools_r35_linux.zip -o bt.zip
+curl -fLSs https://dl.google.com/android/repository/platform-35_r02.zip -o sdk.zip
+curl -fLSs https://repo.maven.apache.org/maven2/org/eclipse/jdt/ecj/3.40.0/ecj-3.40.0.jar -o ecj.jar
+unzip -q bt.zip
+unzip -q sdk.zip
+curl -fLSs https://repo.maven.apache.org/maven2/org/tukaani/xz/1.10/xz-1.10.jar -o xz.jar
+echo "95c63c1a55b22dd6453890a419cc1a640f790bbf7d8ae82db1e30aefefb08888  xz.jar" | sha256sum -c -
+read -rsp 'Signing password: ' PASS
+export PASS
+bash build.sh
+java -jar ecj.jar -17 -d checks app/{ProtocolTest,Rfb}.java
+java -cp checks com.eladrave.poddesk.ProtocolTest
+curl -fLSs https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/ubuntu-base-24.04.5-base-arm64.tar.gz -o base.tgz
+curl -fLSs https://github.com/CypherpunkArmory/UserLAnd-Assets-Support/releases/download/v1.4.36/arm64-v8a-assets.zip -o ul.zip
+sha256sum -c downloads.sha256
+python3 app/index.py base.tgz | cmp - app/assets/index
+java -jar ecj.jar -17 -d checks app/{Root,Test}.java
+java -cp checks com.eladrave.poddesk.Test
+```
+
+Optional live test requires Linux with Unix sockets, xauth, xsetroot and a compatible Xtigervnc at v/usr/bin/Xtigervnc. Use bash display-test.sh in a private directory with display 73 free. This test could not run in the build sandbox. The simulated protocol test does not validate Android input or real server compatibility.
+
+## Update 0.2
+
+Install over the signed 0.1 build. Existing Ubuntu data stays in place. No root required. Startup now checks physical working directory, mkdir, temporary file access, simulated UID and dpkg architecture before package installation. It tries the default PRoot tracing mode first. Odd modes use the Termux build, even modes use UserLAnd. Modes 2 to 5 disable PRoot's optional seccomp acceleration. Modes 4 and 5 omit optional IPC and link extensions. A passing profile is retested first next time. Android's own sandbox is unchanged. Successful startup checks cannot guarantee later apt or desktop operation.
+
+The alternative runtime uses SHA-256 pinned Termux packages from https://packages.termux.dev/apt/termux-main/pool/main/ . See app/Compat.java for the paths. If those builds retire, the alternate runtime may be unavailable for new installs. To test the extraction against dpkg-deb on Linux:
+
+```bash
+mkdir -p term
+for path in p/proot/proot_5.1.107.105_aarch64.deb liba/libandroid-shmem/libandroid-shmem_0.7_aarch64.deb libt/libtalloc/libtalloc_2.5.0_aarch64.deb; do
+ curl -fsSL "https://packages.termux.dev/apt/termux-main/pool/main/$path" -o "term/${path##*/}"
+done
+sha256sum -c alternate.sha256
+for f in term/*.deb; do dpkg-deb -x "$f" term; done
+java -jar ecj.jar -17 -cp xz.jar -d checks app/{Compat,CompatTest,Root}.java
+java -cp checks:xz.jar com.eladrave.poddesk.CompatTest
+```

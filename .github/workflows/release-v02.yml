@@ -1,0 +1,35 @@
+name: Publish Pod Desktop v0.2
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-v02.yml', 'releases/v0.2/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: release-v02
+jobs:
+  publish:
+    if: github.repository == 'eladrave/PodDesktop' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify downloads and signed Android package
+        working-directory: releases/v0.2
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum -c SHA256SUMS
+          unzip -p PodDesktop02.zip PodDesktop02.apk | cmp - PodDesktop-0.2.apk
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$signer" verify --print-certs PodDesktop-0.2.apk | grep -F 'Signer #1 certificate SHA-256 digest: 1746b7aa64ed09bcb0d5a464e5779c153898a3c5f678e5d6601582c59b42bfe5'
+      - name: Publish signed downloads
+        working-directory: releases/v0.2
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view v0.2 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then exit 0; fi
+          gh release create v0.2 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title 'Pod Desktop v0.2' --notes-file notes.md PodDesktop-0.2.apk PodDesktop02.zip SHA256SUMS
