@@ -2,7 +2,7 @@ name: Publish Pod Desktop v0.4
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/release-v04.yml', 'releases/v0.4/**']
+    paths: ['.github/workflows/release-v04.yml', 'releases/v0.4/**', 'app/TerminalTest.java', 'terminal-test.sh']
   workflow_dispatch:
 permissions:
   contents: write

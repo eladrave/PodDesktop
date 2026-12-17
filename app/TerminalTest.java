@@ -1,5 +1,6 @@
 package com.eladrave.poddesk;
 import java.net.*;
+import java.util.Arrays;
 import java.io.*;
 import java.nio.channels.*;
 import java.nio.file.*;
@@ -14,14 +15,21 @@ public class TerminalTest {
     try{r.key(symbol,down);}catch(IOException e){throw new UncheckedIOException(e);}
    });
    r.run(new Rfb.Display(){
-    public void init(int w,int h){}
+    int remaining; boolean typed;
+    public void init(int w,int h){remaining=w*h;}
     public void put(int x,int y,int w,int h,byte[] p){
+     // Drain the initial full frame before typing. Disconnect only after
+     // the server paints a response, so pending client input is not dropped.
+     if(typed)throw new Sent();
+     remaining-=w*h;
+     if(remaining>0)return;
+     typed=true;
      if(first){
       keys.text("p",true);keys.text("po",true);keys.text("pod",false);
      }else{
       keys.text(" desktoxx",false);keys.delete(2,0);keys.text("p\n",false);
      }
-     throw new Sent();
+
     }
    });
   }catch(Sent sent){Thread.sleep(300);}
@@ -36,6 +44,6 @@ public class TerminalTest {
    }
    Thread.sleep(100);
   }
-  throw new AssertionError("Terminal did not receive the expected line");
+  throw new AssertionError("Unexpected terminal input: "+(Files.exists(dir.resolve("result"))?Arrays.toString(Files.readAllBytes(dir.resolve("result"))):"no line"));
  }
 }
